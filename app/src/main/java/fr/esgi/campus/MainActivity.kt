@@ -16,6 +16,7 @@ import fr.esgi.campus.ui.theme.Dumage4esgiTheme
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val capacity: Int = "douze".toInt();
         enableEdgeToEdge()
         setContent {
             Dumage4esgiTheme {
