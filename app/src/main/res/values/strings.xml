@@ -1,3 +1,15 @@
 <resources>
     <string name="app_name">Dumage4esgi</string>
+
+    <string name="hello_greeting">Hello %1$s!</string>
+    <string name="event_of_the_day">Évènement à la une</string>
+    <string name="action_view">Voir</string>
+    <string name="action_book">Réserver</string>
+    <string name="location_unknown">Lieu à confirmer</string>
+    <string name="event_banner_description">Image de l\'évènement</string>
+
+    <plurals name="seats_available">
+        <item quantity="one">%d place disponible</item>
+        <item quantity="other">%d places disponibles</item>
+    </plurals>
 </resources>
