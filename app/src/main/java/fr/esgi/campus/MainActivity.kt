@@ -15,18 +15,27 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
@@ -136,8 +145,10 @@ fun EventHeaderPreview() {
 @Composable
 fun EventCard(
     event: Event,
+    isFavorite: Boolean,
     onClick: () -> Unit,
     onBook: () -> Unit,
+    onFavoriteClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Card(
@@ -172,8 +183,19 @@ fun EventCard(
                 ) {
                     Text(stringResource(R.string.action_book))
                 }
-                TextButton(onClick = onClick) {
-                    Text(stringResource(R.string.action_view) + " →")
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = onFavoriteClick) {
+                        Text(
+                            if (isFavorite) {
+                                stringResource(R.string.favorite_on)
+                            } else {
+                                stringResource(R.string.favorite_off)
+                            }
+                        )
+                    }
+                    TextButton(onClick = onClick) {
+                        Text(stringResource(R.string.action_view) + " →")
+                    }
                 }
             }
         }
@@ -193,8 +215,10 @@ fun EventCardLongTitlePreview() {
                 location = "Salle 204",
                 capacity = 5
             ),
+            isFavorite = false,
             onClick = {},
-            onBook = {}
+            onBook = {},
+            onFavoriteClick = {}
         )
     }
 }
@@ -212,8 +236,10 @@ fun EventCardNoLocationPreview() {
                 location = null,
                 capacity = 5
             ),
+            isFavorite = true,
             onClick = {},
-            onBook = {}
+            onBook = {},
+            onFavoriteClick = {}
         )
     }
 }
@@ -231,8 +257,10 @@ fun EventCardFullPreview() {
                 location = "Terrain couvert",
                 capacity = 0
             ),
+            isFavorite = false,
             onClick = {},
-            onBook = {}
+            onBook = {},
+            onFavoriteClick = {}
         )
     }
 }
@@ -313,33 +341,125 @@ fun EventDetailScreenNoSeatsPreview() {
     }
 }
 
+@Composable
+fun SearchField(
+    state: MutableState<String>,
+    modifier: Modifier = Modifier
+) {
+    TextField(
+        value = state.value,
+        onValueChange = { state.value = it },
+        modifier = modifier,
+        singleLine = true,
+        label = { Text(stringResource(R.string.search_label)) },
+        trailingIcon = {
+            if (state.value.isNotEmpty()) {
+                TextButton(onClick = { state.value = "" }) {
+                    Text(stringResource(R.string.search_clear))
+                }
+            }
+        }
+    )
+}
+
+@Composable
+fun CategoryRow(
+    categories: List<String>,
+    selected: String?,
+    onCategorySelect: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    LazyRow(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        items(categories) { category ->
+            FilterChip(
+                selected = category == selected,
+                onClick = { onCategorySelect(category) },
+                label = { Text(category) }
+            )
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EventListScreen(
     events: List<Event>,
     modifier: Modifier = Modifier
 ) {
+    val searchQuery = rememberSaveable { mutableStateOf("") }
+    var selectedCategory by rememberSaveable { mutableStateOf<String?>(null) }
+    var favoriteTitles by rememberSaveable { mutableStateOf(setOf<String>()) }
+
+    val categories = remember(events) { events.map { it.category }.distinct() }
+    val filteredEvents = events.filter { event ->
+        (selectedCategory == null || event.category == selectedCategory) &&
+            event.title.contains(searchQuery.value, ignoreCase = true)
+    }
+
     Scaffold(
         modifier = modifier,
         topBar = {
             TopAppBar(title = { Text(stringResource(R.string.app_name_campus)) })
         }
     ) { innerPadding ->
-        LazyColumn(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            contentPadding = PaddingValues(vertical = 16.dp)
+                .padding(horizontal = 16.dp)
         ) {
-            items(events) { event ->
-                EventCard(
-                    event = event,
-                    onClick = { Log.d(TAG, "Carte cliquée : ${event.title}") },
-                    onBook = { Log.d(TAG, "Réservation demandée : ${event.title}") },
-                    modifier = Modifier.fillMaxWidth()
-                )
+            SearchField(
+                state = searchQuery,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 16.dp)
+            )
+            Text(
+                text = pluralStringResource(
+                    R.plurals.search_results,
+                    filteredEvents.size,
+                    filteredEvents.size
+                ),
+                style = MaterialTheme.typography.bodySmall
+            )
+            CategoryRow(
+                categories = categories,
+                selected = selectedCategory,
+                onCategorySelect = { category ->
+                    selectedCategory = if (selectedCategory == category) null else category
+                },
+                modifier = Modifier.padding(vertical = 8.dp)
+            )
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(vertical = 16.dp)
+            ) {
+                item {
+                    Text(
+                        text = stringResource(R.string.favorites_count, favoriteTitles.size),
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                items(filteredEvents, key = { it.title }) { event ->
+                    EventCard(
+                        event = event,
+                        isFavorite = event.title in favoriteTitles,
+                        onClick = { Log.d(TAG, "Carte cliquée : ${event.title}") },
+                        onBook = { Log.d(TAG, "Réservation demandée : ${event.title}") },
+                        onFavoriteClick = {
+                            favoriteTitles = if (event.title in favoriteTitles) {
+                                favoriteTitles - event.title
+                            } else {
+                                favoriteTitles + event.title
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
             }
         }
     }
