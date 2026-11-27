@@ -1,25 +1,31 @@
 package fr.esgi.campus
 
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,12 +43,14 @@ import androidx.compose.ui.tooling.preview.PreviewScreenSizes
 import androidx.compose.ui.unit.dp
 import fr.esgi.campus.ui.theme.Dumage4esgiTheme
 
+private const val TAG = "CampusEvents"
+
 data class Event(
     val title: String,
     val category: String,
     val location: String? = null,
     val description: String = "",
-    val seatsAvailable: Int = 0
+    val capacity: Int = 0
 )
 
 val sampleEvents: List<Event> = listOf(
@@ -51,35 +59,35 @@ val sampleEvents: List<Event> = listOf(
         category = "TECH",
         location = "Salle 204",
         description = "Un tour d'horizon des nouveautés du langage Kotlin et de l'écosystème Compose.",
-        seatsAvailable = 12
+        capacity = 12
     ),
     Event(
         title = "Concert de Jazz",
         category = "Musique",
-        location = "Amphithéâtre A",
+        location = null,
         description = "Une soirée jazz avec le groupe étudiant du campus.",
-        seatsAvailable = 1
+        capacity = 1
     ),
     Event(
         title = "Tournoi de basket inter-promos",
         category = "Sport",
-        location = null,
+        location = "Terrain couvert",
         description = "Les équipes de chaque promo s'affrontent pour la coupe du campus.",
-        seatsAvailable = 0
+        capacity = 0
     ),
     Event(
         title = "Atelier CV et LinkedIn",
         category = "Carrière",
         location = "Salle 101",
         description = "Un atelier pratique pour préparer sa recherche de stage ou d'alternance.",
-        seatsAvailable = 25
+        capacity = 25
     ),
     Event(
         title = "Exposition des projets de fin d'année",
         category = "Exposition",
         location = "Hall principal",
         description = "Venez découvrir les projets réalisés par les étudiants durant l'année.",
-        seatsAvailable = 50
+        capacity = 50
     )
 )
 
@@ -89,27 +97,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             Dumage4esgiTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(innerPadding)
-                            .padding(16.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(16.dp)
-                    ) {
-                        Greeting(name = "Android")
-                        Text(
-                            text = stringResource(R.string.event_of_the_day),
-                            fontWeight = FontWeight.Bold
-                        )
-                        EventCard(
-                            event = sampleEvents.first(),
-                            onClick = {},
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                }
+                EventListScreen(events = sampleEvents)
             }
         }
     }
@@ -149,6 +137,7 @@ fun EventHeaderPreview() {
 fun EventCard(
     event: Event,
     onClick: () -> Unit,
+    onBook: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Card(
@@ -172,11 +161,20 @@ fun EventCard(
                 Text(text = event.category)
             }
             Text(text = event.location ?: stringResource(R.string.location_unknown))
-            TextButton(
-                onClick = onClick,
-                modifier = Modifier.align(Alignment.End)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(stringResource(R.string.action_view) + " →")
+                Button(
+                    onClick = onBook,
+                    enabled = event.capacity > 0
+                ) {
+                    Text(stringResource(R.string.action_book))
+                }
+                TextButton(onClick = onClick) {
+                    Text(stringResource(R.string.action_view) + " →")
+                }
             }
         }
     }
@@ -192,9 +190,11 @@ fun EventCardLongTitlePreview() {
             event = Event(
                 title = "Conférence internationale sur les nouvelles technologies de l'intelligence artificielle appliquée à la recherche",
                 category = "TECH",
-                location = "Salle 204"
+                location = "Salle 204",
+                capacity = 5
             ),
-            onClick = {}
+            onClick = {},
+            onBook = {}
         )
     }
 }
@@ -209,9 +209,30 @@ fun EventCardNoLocationPreview() {
             event = Event(
                 title = "Conférence Kotlin",
                 category = "TECH",
-                location = null
+                location = null,
+                capacity = 5
             ),
-            onClick = {}
+            onClick = {},
+            onBook = {}
+        )
+    }
+}
+
+@PreviewLightDark
+@PreviewFontScale
+@PreviewScreenSizes
+@Composable
+fun EventCardFullPreview() {
+    Dumage4esgiTheme {
+        EventCard(
+            event = Event(
+                title = "Tournoi de basket inter-promos",
+                category = "Sport",
+                location = "Terrain couvert",
+                capacity = 0
+            ),
+            onClick = {},
+            onBook = {}
         )
     }
 }
@@ -251,8 +272,8 @@ fun EventDetailScreen(
             Text(
                 text = pluralStringResource(
                     R.plurals.seats_available,
-                    event.seatsAvailable,
-                    event.seatsAvailable
+                    event.capacity,
+                    event.capacity
                 )
             )
             Text(text = event.description)
@@ -289,6 +310,46 @@ fun EventDetailScreenNoSeatsPreview() {
             event = sampleEvents[2],
             onBook = {}
         )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun EventListScreen(
+    events: List<Event>,
+    modifier: Modifier = Modifier
+) {
+    Scaffold(
+        modifier = modifier,
+        topBar = {
+            TopAppBar(title = { Text(stringResource(R.string.app_name_campus)) })
+        }
+    ) { innerPadding ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(vertical = 16.dp)
+        ) {
+            items(events) { event ->
+                EventCard(
+                    event = event,
+                    onClick = { Log.d(TAG, "Carte cliquée : ${event.title}") },
+                    onBook = { Log.d(TAG, "Réservation demandée : ${event.title}") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
+    }
+}
+
+@PreviewLightDark
+@Composable
+fun EventListScreenPreview() {
+    Dumage4esgiTheme {
+        EventListScreen(events = sampleEvents)
     }
 }
 
